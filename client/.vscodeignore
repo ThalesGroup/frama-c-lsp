@@ -19,7 +19,9 @@ testFixture/**
 vsix/**
 build.xml
 ivy*.xml
-*.sh
+downloadartifacts.sh
+uploadartifacts.sh
+scripts/e2e.sh
 src/**
 **/*.ts
 **/*.map
