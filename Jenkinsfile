@@ -94,6 +94,8 @@ pipeline {
     post {
         always {
             archiveArtifacts artifacts: 'client/vsix/*.vsix', allowEmptyArchive: true, fingerprint: true
+                        sh 'cat client/testFixture/.vscode/settings.json || true'
+            archiveArtifacts artifacts: 'client/testFixture/.vscode/settings.json, client/testFixture/.frama-c/**, client/.vscode-test/user-data/logs/**', allowEmptyArchive: true
         }
         success { echo 'OK: VSIX built and all E2E categories passed.' }
         failure { echo 'FAILED: see the first red stage in the Pipeline Overview.' }
