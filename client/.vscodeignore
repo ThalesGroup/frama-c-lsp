@@ -1,29 +1,31 @@
-.vscode/**
+# Sources and build config
+src/**
 **/*.ts
 **/*.map
-.gitignore
-**/tsconfig.json
+**/tsconfig*.json
 **/tsconfig.tsbuildinfo
-**/tsconfig.base.json
-contributing.md
+.vscode/**
+.gitignore
 .travis.yml
-client/node_modules/**
-!client/node_modules/vscode-jsonrpc/**
-!client/node_modules/vscode-languageclient/**
-!client/node_modules/vscode-languageserver-protocol/**
-!client/node_modules/vscode-languageserver-types/**
-!client/node_modules/{minimatch,brace-expansion,concat-map,balanced-match}/**
-!client/node_modules/{semver,lru-cache,yallist}/**
+contributing.md
+
+# Tests
+out/test/**
 benchmarks/**
 testFixture/**
-vsix/**
+.vscode-test/**
+scripts/e2e.sh
+
+# CI / Artifactory (vscode-deps.zip = 239 MB)
+artifacts/**
 build.xml
 ivy*.xml
 downloadartifacts.sh
 uploadartifacts.sh
-scripts/e2e.sh
-src/**
-**/*.ts
-**/*.map
-out/test/**
-scripts/e2e.sh
+
+# Generated packages
+vsix/**
+*.vsix
+
+# Needed at runtime: starts the OCaml server
+!run.sh
