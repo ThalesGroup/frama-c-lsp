@@ -1,16 +1,37 @@
+#!/usr/bin/env groovy
+// acsl-lsp (L1): build the client and the Frama-C plugin, package the VSIX, run the E2E tests by category.
+
+def opam(String cmd) {
+    sh "eval \$(opam env) > /dev/null && ${cmd}"
+}
+
+// One E2E category = the test files matching TEST_FILES, in a fresh VS Code instance (xvfb).
+def e2e(String pattern) {
+    dir('client') {
+        withEnv(["TEST_FILES=${pattern}", "SKIP_BUILD=1"]) {
+            opam 'xvfb-run -a npm test -- --logLevel=off'
+        }
+    }
+}
+
 pipeline {
-    agent {label 'DBOUCHENNA_VM2_Linux'}
+    agent { label 'DBOUCHENNA_VM2_Linux' }
+
+    options {
+        timeout(time: 60, unit: 'MINUTES')
+        timestamps()
+        buildDiscarder(logRotator(numToKeepStr: '20', artifactNumToKeepStr: '10'))
+    }
 
     environment {
-        NODE_TLS_REJECT_UNAUTHORIZED = '0'
-        VSCODE_SKIP_DOWNLOAD = 'true'
-        PATH = "/opt/ant/bin:/home/user/.nvm/versions/node/v22.14.0/bin:${env.PATH}"
+        VSIX_TARGET = 'linux-x64'
     }
 
     stages {
-        stage('Recuperation des dependances') {
+        stage('Dependencies') {
             steps {
                 dir('client') {
+                    // KEEP the withCredentials([...]) list of the current Jenkinsfile here (Artifactory L1/L2).
                     withCredentials([
                         usernamePassword(credentialsId: "eddc7593-09ea-4939-96f8-6d455dfa4101", usernameVariable: 'ARTIFACTORYL1_EMEA_USERNAME', passwordVariable: 'ARTIFACTORYL1_EMEA_API_KEY'),
                         usernamePassword(credentialsId: "22c9bebb-a044-4183-bbe5-53c052ac9201", usernameVariable: 'ARTIFACTORYL2_EMEA_USERNAME', passwordVariable: 'ARTIFACTORYL2_EMEA_API_KEY'),
@@ -18,70 +39,70 @@ pipeline {
                         echo "Telechargement des artefacts depuis Artifactory..."
                         sh 'bash ./downloadartifacts.sh'
                     }
+                    // The Artifactory zip loses symlinks and exec bits: restore the two CLIs we use.
+                    sh '''
+                        ln -sf ../typescript/bin/tsc  node_modules/.bin/tsc
+                        ln -sf ../@vscode/vsce/vsce   node_modules/.bin/vsce
+                        chmod +x node_modules/typescript/bin/tsc node_modules/@vscode/vsce/vsce
+                        find .vscode-test -type f -exec chmod +x {} + 2>/dev/null || true
+                    '''
                 }
             }
         }
 
-        stage('Build et Reparation') {
+        stage('Build client') {
             steps {
                 dir('client') {
-                    echo "Nettoyage des anciens fichiers compiles..."
-                    sh 'rm -rf out/'
-
-                    echo "Reparation propre des binaires node_modules..."
-                    // 1. Forcer le package.json à utiliser la compilation directe via node si besoin, ou réparer le lien tsc
-                    sh 'rm -f node_modules/.bin/tsc'
-                    sh 'ln -s ../typescript/bin/tsc node_modules/.bin/tsc || true'
-                    sh 'chmod +x node_modules/typescript/bin/tsc || true'
-
-                    // 2. Réparer le binaire vsce qui pose souvent problème avec les archives Artifactory
-                    sh 'rm -f node_modules/.bin/vsce'
-                    sh 'if [ -f node_modules/@vscode/vsce/vsce ]; then ln -s ../@vscode/vsce/vsce node_modules/.bin/vsce; fi || true'
-                    sh 'chmod +x node_modules/.bin/vsce || true'
-
-                    echo "Lancement de la compilation TypeScript..."
-                    sh 'npm run compile'
-                    sh 'chmod +x run.sh'
+                    sh 'rm -rf out/ && npm run compile && chmod +x run.sh'
                 }
             }
         }
-        stage('Diag vsce') {
-    steps {
-        dir('client') {
-            sh 'cat node_modules/@vscode/vsce/package.json | grep -A3 -iE "\\"bin\\"|\\"main\\""'
-            sh 'head -3 node_modules/@vscode/vsce/vsce'
-            sh 'find node_modules/@vscode/vsce -maxdepth 2 -name "*.js" | grep -iE "vsce|cli|index" | head'
-        }
-    }
-}
-        stage('Build et Install Serveur (OCaml)') {
-    steps {
-        dir('server'){
-            echo "Compilation et installation du serveur LSP..."
-            sh 'eval $(opam env) && dune build'
-            sh 'eval $(opam env) && dune install'
-            sh 'eval $(opam env) && which frama-c && frama-c -version || echo "ERREUR : Frama-C non installe"'
-        }
-    }
-}
 
-        stage('Tests E2E avec Ecran Virtuel') {
-    steps {
-        dir('client') {
-            echo "Demarrage de xvfb et lancement des tests..."
-            sh 'find .vscode-test -type f -exec chmod +x {} +'
-            sh 'eval $(opam env) && xvfb-run -a npm test -- --logLevel=off'
+        stage('Build server') {
+            steps {
+                dir('server') {
+                    opam 'dune build && dune install && frama-c -version && frama-c -plugins | grep -i lsp'
+                }
+            }
         }
-    }
-}
+
+        stage('Package VSIX') {
+            steps {
+                dir('client') {
+                    sh '''
+                        VERSION=$(node -p "require('./package.json').version")
+                        mkdir -p vsix
+                        node_modules/.bin/vsce package --target "$VSIX_TARGET" \
+                            --out "vsix/acsl-lsp-${VERSION}-${VSIX_TARGET}.vsix"
+                    '''
+                }
+            }
+        }
+
+        stage('E2E tests') {
+            stages {
+                stage('AST & CIL') {
+                    steps { e2e('*ast*,*cil*') }
+                }
+                stage('WP proofs') {
+                    options { timeout(time: 20, unit: 'MINUTES') }
+                    steps { e2e('*prove*,*smoke*,*strateg*') }
+                }
+                stage('Analyses') {
+                    steps { e2e('*cg*,*metrics*,*ccdoc*') }
+                }
+                stage('Dependency matrix') {
+                    steps { e2e('*depend*,*matrix*') }
+                }
+            }
+        }
     }
 
     post {
-        success {
-            echo "RESULTAT : Pipeline termine avec succes."
+        always {
+            archiveArtifacts artifacts: 'client/vsix/*.vsix', allowEmptyArchive: true, fingerprint: true
         }
-        failure {
-            echo "RESULTAT : Le pipeline a echoue. Verifiez les logs ci-dessus."
-        }
+        success { echo 'OK: VSIX built and all E2E categories passed.' }
+        failure { echo 'FAILED: see the first red stage in the Pipeline Overview.' }
     }
 }

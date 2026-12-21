@@ -2,6 +2,14 @@ import * as path from 'path';
 import * as Mocha from 'mocha';
 import { glob } from 'glob';
 
+function testPatterns(): string[] {
+    const filter = (process.env.TEST_FILES || '').trim();
+    if (!filter) {
+        return ['**/*.test.js'];
+    }
+    return filter.split(',').map(p => p.trim()).filter(p => p).map(p => `**/${p}.test.js`);
+}
+
 export async function run(): Promise<void> {
     const mocha = new Mocha({
         ui: 'tdd',
@@ -10,30 +18,30 @@ export async function run(): Promise<void> {
     });
 
     const testsRoot = path.resolve(__dirname, '..');
+    const patterns = testPatterns();
+    const files = await glob(patterns, { cwd: testsRoot, nocase: true });
 
-    const files = await glob('**/**.test.js', { cwd: testsRoot });
+    if (files.length === 0) {
+        throw new Error(`No test file matches TEST_FILES="${process.env.TEST_FILES}" (patterns: ${patterns.join(', ')})`);
+    }
 
-    // tri explicite pour garantir l'ordre d'execution
+    // explicit sort to keep a stable execution order
     files.sort();
+    console.log(`Running ${files.length} test file(s):\n  ${files.join('\n  ')}`);
     files.forEach(f => mocha.addFile(path.resolve(testsRoot, f)));
 
-    // delai entre chaque test pour laisser les processus forkes se terminer
-    mocha.suite.afterEach(function(done) {
+    // delay between tests so that the forked Frama-C processes can exit
+    mocha.suite.afterEach(function (done) {
         setTimeout(done, 6000);
     });
 
-    try {
-        return new Promise((c, e) => {
-            mocha.run(failures => {
-                if (failures > 0) {
-                    e(new Error(`${failures} tests failed.`));
-                } else {
-                    c();
-                }
-            });
+    return new Promise((resolve, reject) => {
+        mocha.run(failures => {
+            if (failures > 0) {
+                reject(new Error(`${failures} tests failed.`));
+            } else {
+                resolve();
+            }
         });
-    } catch (err) {
-        console.error(err);
-        throw err;
-    }
+    });
 }
