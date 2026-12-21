@@ -72,10 +72,11 @@ pipeline {
             steps {
                 dir('client') {
                     sh '''
-                        VERSION=$(node -p "require('./package.json').version")
+                      OUT="vsix/acsl-lsp-${VERSION}-${VSIX_TARGET}.vsix"
                         mkdir -p vsix
-                        node_modules/.bin/vsce package --target "$VSIX_TARGET" \
-                            --out "vsix/acsl-lsp-${VERSION}-${VSIX_TARGET}.vsix"
+                        node -e "require('@vscode/vsce').createVSIX({ target: process.env.VSIX_TARGET, packagePath: process.argv[1] })
+                                .catch(e => { console.error(e); process.exit(1); })" "$OUT"
+                        ls -l "$OUT"
                     '''
                 }
             }
