@@ -24,9 +24,8 @@ pipeline {
     }
 
     environment {
-        VSIX_TARGET = 'linux-x64'
         PATH        = "/home/user/.nvm/versions/node/v22.14.0/bin:/opt/ant/bin:${env.PATH}"
-  
+        VSIX_TARGET = 'linux-x64'
     }
 
     stages {
@@ -38,14 +37,12 @@ pipeline {
                         usernamePassword(credentialsId: "eddc7593-09ea-4939-96f8-6d455dfa4101", usernameVariable: 'ARTIFACTORYL1_EMEA_USERNAME', passwordVariable: 'ARTIFACTORYL1_EMEA_API_KEY'),
                         usernamePassword(credentialsId: "22c9bebb-a044-4183-bbe5-53c052ac9201", usernameVariable: 'ARTIFACTORYL2_EMEA_USERNAME', passwordVariable: 'ARTIFACTORYL2_EMEA_API_KEY'),
                     ]){
-                        echo "Telechargement des artefacts depuis Artifactory..."
+                        echo 'Downloading the VS Code test dependencies from Artifactory...'
                         sh 'bash ./downloadartifacts.sh'
                     }
-                    // The Artifactory zip loses symlinks and exec bits: restore the two CLIs we use.
                     sh '''
-                        ln -sf ../typescript/bin/tsc  node_modules/.bin/tsc
-                        ln -sf ../@vscode/vsce/vsce   node_modules/.bin/vsce
-                        chmod +x node_modules/typescript/bin/tsc node_modules/@vscode/vsce/vsce
+                        ln -sf ../typescript/bin/tsc node_modules/.bin/tsc
+                        chmod +x node_modules/typescript/bin/tsc
                         find .vscode-test -type f -exec chmod +x {} + 2>/dev/null || true
                     '''
                 }
@@ -72,10 +69,12 @@ pipeline {
             steps {
                 dir('client') {
                     sh '''
-                      OUT="vsix/acsl-lsp-${VERSION}-${VSIX_TARGET}.vsix"
+                        VERSION=$(node -p "require('./package.json').version")
+                        OUT="vsix/acsl-lsp-${VERSION}-${VSIX_TARGET}.vsix"
                         mkdir -p vsix
+                        # vsce Node API (same as "vsce package --target ... --out ...")
                         node -e "require('@vscode/vsce').createVSIX({ target: process.env.VSIX_TARGET, packagePath: process.argv[1] })
-                                .catch(e => { console.error(e); process.exit(1); })" "$OUT"
+                                   .catch(e => { console.error(e); process.exit(1); })" "$OUT"
                         ls -l "$OUT"
                     '''
                 }
