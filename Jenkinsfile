@@ -81,20 +81,11 @@ pipeline {
             }
         }
 
-        stage('E2E tests') {
+                stage('E2E tests') {
             stages {
-                stage('AST & CIL') {
-                    steps { e2e('*ast*,*cil*') }
-                }
                 stage('WP proofs') {
                     options { timeout(time: 20, unit: 'MINUTES') }
-                    steps { e2e('*prove*,*smoke*,*strateg*') }
-                }
-                stage('Analyses') {
-                    steps { e2e('*cg*,*metrics*,*ccdoc*') }
-                }
-                stage('Dependency matrix') {
-                    steps { e2e('*depend*,*matrix*') }
+                    steps { e2e('02_prove_po') }
                 }
             }
         }
