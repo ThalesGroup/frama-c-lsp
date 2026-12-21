@@ -25,6 +25,8 @@ pipeline {
 
     environment {
         VSIX_TARGET = 'linux-x64'
+        PATH        = "/home/user/.nvm/versions/node/v22.14.0/bin:/opt/ant/bin:${env.PATH}"
+  
     }
 
     stages {
