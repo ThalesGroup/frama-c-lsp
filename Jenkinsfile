@@ -84,9 +84,14 @@ pipeline {
                 stage('E2E tests') {
             stages {
                 stage('WP proofs') {
-                    options { timeout(time: 20, unit: 'MINUTES') }
-                    steps { e2e('02_prove_po') }
-                }
+    options { timeout(time: 20, unit: 'MINUTES') }
+    steps {
+        sh '''( sleep 240
+                echo "=== PROBE: processes ==="; ps -ef | grep -E "frama-c|alt-ergo|why3" | grep -v grep
+                echo "=== PROBE: ports ===";     ss -tanp 2>/dev/null | grep -E ":800[56]" ) &'''
+        e2e('02_prove_po')
+    }
+}
             }
         }
     }
