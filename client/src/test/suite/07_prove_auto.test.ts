@@ -11,8 +11,17 @@ suite('proveAuto', () => {
         await activateExtension();
 
         const editor = vscode.window.activeTextEditor!;
-        editor.selection = new vscode.Selection(206, 0, 206, 0);
+        const doc = editor.document;
 
+     
+        const defLine = [...Array(doc.lineCount).keys()]
+            .find(i => /\bpublic_max\s*\(/.test(doc.lineAt(i).text) && !doc.lineAt(i).text.trim().endsWith(';'));
+        assert.ok(defLine !== undefined, "definition of 'public_max' not found in display_ast/test.c");
+        const cursorLine = defLine! + 2;   // first statement of the body
+        editor.selection = new vscode.Selection(cursorLine, 0, cursorLine, 0);
+        console.log(`Cursor on line ${cursorLine + 1}: ${doc.lineAt(cursorLine).text.trim()}`);
+
+       
         const res: any = await vscode.commands.executeCommand('provePO Cursor', 10);
 
         console.log('provePO Cursor response:', JSON.stringify(res)?.substring(0, 300));
