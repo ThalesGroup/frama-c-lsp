@@ -15,7 +15,7 @@ def e2e(String pattern) {
 }
 
 pipeline {
-    agent { label 'DBOUCHENNA_VM2_Linux' }
+    agent { label 'GP_DBOUCHENNA_VM2_Linux_User' }
 
     options {
         timeout(time: 60, unit: 'MINUTES')
@@ -24,6 +24,7 @@ pipeline {
     }
 
     environment {
+        // Node (nvm) and Ant are not in the agent's default PATH
         PATH        = "/home/user/.nvm/versions/node/v22.14.0/bin:/opt/ant/bin:${env.PATH}"
         VSIX_TARGET = 'linux-x64'
     }
@@ -71,7 +72,7 @@ pipeline {
                     sh '''
                         VERSION=$(node -p "require('./package.json').version")
                         OUT="vsix/acsl-lsp-${VERSION}-${VSIX_TARGET}.vsix"
-                        mkdir -p vsix
+                        rm -rf vsix && mkdir -p vsix   # no VSIX left over from older builds
                         # vsce Node API (same as "vsce package --target ... --out ...")
                         node -e "require('@vscode/vsce').createVSIX({ target: process.env.VSIX_TARGET, packagePath: process.argv[1] })
                                    .catch(e => { console.error(e); process.exit(1); })" "$OUT"
@@ -81,31 +82,28 @@ pipeline {
             }
         }
 
-                stage('E2E tests') {
+        stage('E2E tests') {
             stages {
+                stage('AST & CIL') {
+                    steps { e2e('*ast*,*cil*') }
+                }
                 stage('WP proofs') {
-    options { timeout(time: 20, unit: 'MINUTES') }
-    steps {
-        sh '''( sleep 240
-                echo "=== PROBE: processes ==="; ps -ef | grep -E "frama-c|alt-ergo|why3" | grep -v grep
-                echo "=== PROBE: ports ===";     ss -tanp 2>/dev/null | grep -E ":800[56]" ) &'''
-        e2e('02_prove_po')
-    }
-}
+                    options { timeout(time: 20, unit: 'MINUTES') }
+                    steps { e2e('*prove*,*smoke*,*strateg*') }
+                }
+                stage('Analyses') {
+                    steps { e2e('*cg*,*metrics*,*ccdoc*') }
+                }
+                stage('Dependency matrix') {
+                    steps { e2e('*depend*,*matrix*') }
+                }
             }
         }
     }
 
     post {
         always {
-            sh '''
-  echo "=== source ===";    grep -c presetArgs client/src/extension.ts || true
-  echo "=== compiled ===";  grep -c presetArgs client/out/extension.js || true
-  echo "=== installed ==="; grep -rc presetArgs client/.vscode-test/extensions/innov-org.acsl-lsp-*/out/extension.js || true
-'''
             archiveArtifacts artifacts: 'client/vsix/*.vsix', allowEmptyArchive: true, fingerprint: true
-                        sh 'cat client/testFixture/.vscode/settings.json || true'
-            archiveArtifacts artifacts: 'client/testFixture/.vscode/settings.json, client/testFixture/.frama-c/**, client/.vscode-test/user-data/logs/**', allowEmptyArchive: true
         }
         success { echo 'OK: VSIX built and all E2E categories passed.' }
         failure { echo 'FAILED: see the first red stage in the Pipeline Overview.' }
