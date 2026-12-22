@@ -34,7 +34,7 @@
     "wp.par": 8,
     "wp.cache": "update",
     "wp.script": "batch",
-    "wp.session": ".frama-C",
+    "wp.session": ".frama-c",
     "wp.autoDepth": 20,
     "wp.autoWidth": 1,
     "metrics.byFunction": true,
