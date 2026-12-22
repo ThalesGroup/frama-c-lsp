@@ -810,7 +810,7 @@
                     "wp.session": {
                         "scope": "workspace",
                         "type": "string",
-                        "default": "",
+                        "default": ".frama-c",
                         "description": "Frama-C option: -wp-session"
                     },
                     "wp.script": {
