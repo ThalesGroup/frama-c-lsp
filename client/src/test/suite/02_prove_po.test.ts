@@ -64,23 +64,14 @@ function extractGoals(raw: any): any[] {
     return [];
 }
 
-// ── Mock showInputBox ─────────────────────────────────────────────────────────
-// Headless environment has no UI — simulate user input for function/property/timeout
-function mockInputBox(fct: string, prop: string, timeout: string) {
-    const original = vscode.window.showInputBox;
-    (vscode.window as any).showInputBox = async (opts?: any) => {
-        if (opts?.prompt?.includes('Function')) return fct;
-        if (opts?.prompt?.includes('Property')) return prop;
-        if (opts?.prompt?.includes('Timeout'))  return timeout;
-        return timeout;
-    };
-    return original;
+function prove(fct: string, prop = '@all', timeout = 30): Thenable<any> {
+    return vscode.commands.executeCommand('provePO', [BENCH, fct, prop, timeout, false]);
 }
 
 suite('Test provePO', () => {
 
     suiteSetup(async function () {
-this.timeout(900000); 
+        this.timeout(900000);
         const uri = vscode.Uri.file(BENCH);
         const doc = await vscode.workspace.openTextDocument(uri);
         await vscode.window.showTextDocument(doc);
@@ -89,10 +80,8 @@ this.timeout(900000);
         console.log("Waiting for OCaml server initialization...");
         await new Promise(r => setTimeout(r, 10000));
 
-        const original = mockInputBox('@all', '@all', '30');
         console.log("Running provePO @all/@all (cache)...");
-        const raw = await vscode.commands.executeCommand('provePO');
-        (vscode.window as any).showInputBox = original;
+        const raw = await prove('@all');
 
         cachedAll = extractGoals(raw);
         console.log(`Cache ready: ${cachedAll.length} goals parsed`);
@@ -175,9 +164,7 @@ this.timeout(900000);
     // ── TEST 5 ────────────────────────────────────────────────────────────────
     test('provePO increment — isolation by function', async function () {
         this.timeout(TIMEOUT_WP);
-        const original = mockInputBox('increment', '@all', '30');
-        const raw = await vscode.commands.executeCommand('provePO');
-        (vscode.window as any).showInputBox = original;
+        const raw = await prove('increment');
 
         const goals = extractGoals(raw);
         assert.ok(goals.length > 0, "No goals for 'increment'");
@@ -190,9 +177,7 @@ this.timeout(900000);
     // ── TEST 6 ────────────────────────────────────────────────────────────────
     test('provePO sign — named behaviors present', async function () {
         this.timeout(TIMEOUT_WP);
-        const original = mockInputBox('sign', '@all', '30');
-        const raw = await vscode.commands.executeCommand('provePO');
-        (vscode.window as any).showInputBox = original;
+        const raw = await prove('sign');
 
         const goals = extractGoals(raw);
         assert.ok(goals.length > 0, "No goals for 'sign'");
@@ -220,9 +205,7 @@ this.timeout(900000);
     // ── TEST 8 ────────────────────────────────────────────────────────────────
     test('provePO safe_div — RTE division proved', async function () {
         this.timeout(TIMEOUT_WP);
-        const original = mockInputBox('safe_div', '@all', '30');
-        const raw = await vscode.commands.executeCommand('provePO');
-        (vscode.window as any).showInputBox = original;
+        const raw = await prove('safe_div');
 
         const goals = extractGoals(raw);
         assert.ok(goals.length > 0, "No goals for 'safe_div'");
@@ -240,9 +223,7 @@ this.timeout(900000);
     // ── TEST 9 ────────────────────────────────────────────────────────────────
     test('provePO gauss — loop invariant proved', async function () {
         this.timeout(TIMEOUT_WP);
-        const original = mockInputBox('gauss', '@all', '30');
-        const raw = await vscode.commands.executeCommand('provePO');
-        (vscode.window as any).showInputBox = original;
+        const raw = await prove('gauss');
 
         const goals = extractGoals(raw);
         assert.ok(goals.length > 0, "No goals for 'gauss'");
