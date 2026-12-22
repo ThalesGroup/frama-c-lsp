@@ -659,17 +659,18 @@ catch (error) { vscode.window.showErrorMessage(`Failed to create file: ${error i
     }
 }),
 
-        commands.registerCommand('provePOStrategies', async () => {
-            try {
-                const args = await get_proof_args(false);
-                const res = await client.sendRequest('provePOStrategies', args);
-                wpDataProvider.update(res);
-                wpDataProvider.refresh();
-                window.showInformationMessage('Proof results updated');
-            } catch (err) {
-                window.showErrorMessage('Failed to run Strategies proof: ' + err);
-            }
-        }),
+        commands.registerCommand('provePOStrategies', async (presetArgs?: any[]) => {
+    try {
+        const args = presetArgs ?? await get_proof_args(false);
+        const res = await client.sendRequest('provePOStrategies', args);
+        wpDataProvider.update(res);
+        wpDataProvider.refresh();
+        window.showInformationMessage('Proof results updated');
+        return res;
+    } catch (err) {
+        window.showErrorMessage('Failed to run Strategies proof: ' + err);
+    }
+}),
 
         commands.registerCommand('provePOGUI', async () => {
             try {
@@ -741,15 +742,14 @@ catch (error) { vscode.window.showErrorMessage(`Failed to create file: ${error i
         }),
 
         // --- Specialized Cursor Commands ---
-        commands.registerCommand('provePO Cursor', async () => {
+       commands.registerCommand('provePO Cursor', async (presetTimeout?: number) => {
     try {
         const editor = window.activeTextEditor;
         if (!editor) return;
 
-        const timeout = await window.showInputBox({ 
-            prompt: `Launch Auto-Proof (Timeout in s)`, 
-            value: '10' 
-        });
+        const timeout = presetTimeout !== undefined
+            ? String(presetTimeout)
+            : await window.showInputBox({ prompt: `Launch Auto-Proof (Timeout in s)`, value: '10' });
         if (!timeout) return;
 
         const file = editor.document.fileName;
@@ -778,6 +778,7 @@ catch (error) { vscode.window.showErrorMessage(`Failed to create file: ${error i
             wpDataProvider.update(res);
             wpDataProvider.refresh();
         }
+           return res;
     } catch (err) { 
         const msg = err instanceof Error ? err.message : String(err);
         window.showErrorMessage('Error in auto-prove: ' + msg); 

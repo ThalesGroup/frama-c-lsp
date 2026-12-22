@@ -10,8 +10,7 @@ import {
 const VSCODE_VERSION = process.env.VSCODE_TEST_VERSION || '1.115.0';
 const EXTENSION_ID = 'innov-org.acsl-lsp';
 
-// SKIP_BUILD=1 (CI): reuse the VSIX built by the Jenkins "Package VSIX" stage (client/vsix/*.vsix)
-// instead of compiling and packaging again for each test category.
+
 function getVsix(clientRoot: string, pkg: any): string {
     if (process.env.SKIP_BUILD === '1') {
         const dir = path.join(clientRoot, 'vsix');
@@ -43,8 +42,7 @@ function getVsix(clientRoot: string, pkg: any): string {
     return vsixPath;
 }
 
-// The test VS Code keeps installed extensions between runs (and the Artifactory zip may ship one).
-// Installing the same version again can keep the old code, so remove every installed copy first.
+
 function removeInstalledCopies(cliArgs: string[]) {
     const extDirArg = cliArgs.find(a => a.startsWith('--extensions-dir='));
     if (!extDirArg) return;
