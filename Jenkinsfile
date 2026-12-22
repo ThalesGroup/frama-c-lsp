@@ -98,6 +98,11 @@ pipeline {
 
     post {
         always {
+            sh '''
+  echo "=== source ===";    grep -c presetArgs client/src/extension.ts || true
+  echo "=== compiled ===";  grep -c presetArgs client/out/extension.js || true
+  echo "=== installed ==="; grep -rc presetArgs client/.vscode-test/extensions/innov-org.acsl-lsp-*/out/extension.js || true
+'''
             archiveArtifacts artifacts: 'client/vsix/*.vsix', allowEmptyArchive: true, fingerprint: true
                         sh 'cat client/testFixture/.vscode/settings.json || true'
             archiveArtifacts artifacts: 'client/testFixture/.vscode/settings.json, client/testFixture/.frama-c/**, client/.vscode-test/user-data/logs/**', allowEmptyArchive: true

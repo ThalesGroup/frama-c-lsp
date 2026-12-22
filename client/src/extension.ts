@@ -646,6 +646,7 @@ catch (error) { vscode.window.showErrorMessage(`Failed to create file: ${error i
         }),
 
         commands.registerCommand('provePO', async (presetArgs?: any[]) => {
+    console.log('[acsl-lsp] provePO called, presetArgs =', JSON.stringify(presetArgs));
     try {
         const args = presetArgs ?? await get_proof_args(false);
         const res = await client.sendRequest('provePO', args);
